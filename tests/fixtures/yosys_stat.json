@@ -1,0 +1,7 @@
+{
+  "creator": "FIXTURE: trimmed output of 'stat -json' from Yosys 0.33, for tests",
+  "design": {
+    "num_cells": 193,
+    "num_cells_by_type": {"BUFG": 1, "CARRY4": 20, "FDRE": 80, "IBUF": 6, "INV": 3, "LUT2": 1, "LUT3": 2, "OBUF": 80}
+  }
+}

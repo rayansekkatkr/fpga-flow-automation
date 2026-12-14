@@ -1,0 +1,27 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------
+| FIXTURE: hand-written sample in Vivado report_utilization format, for tests.
+|          Not produced by a real Vivado run.
+| Tool Version : Vivado v.2023.2
+| Design       : packet_counter
+| Device       : xc7a35tcpg236-1
+| Design State : Routed
+---------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+1. Slice Logic
+--------------
+
++-------------------------+------+-------+------------+-----------+-------+
+|        Site Type        | Used | Fixed | Prohibited | Available | Util% |
++-------------------------+------+-------+------------+-----------+-------+
+| Slice LUTs              |   12 |     0 |          0 |     20800 |  0.06 |
+|   LUT as Logic          |   12 |     0 |          0 |     20800 |  0.06 |
+|   LUT as Memory         |    0 |     0 |          0 |      9600 |  0.00 |
+| Slice Registers         |   80 |     0 |          0 |     41600 |  0.19 |
+|   Register as Flip Flop |   80 |     0 |          0 |     41600 |  0.19 |
+|   Register as Latch     |    0 |     0 |          0 |     41600 |  0.00 |
+| F7 Muxes                |    0 |     0 |          0 |     16300 |  0.00 |
+| F8 Muxes                |    0 |     0 |          0 |      8150 |  0.00 |
++-------------------------+------+-------+------------+-----------+-------+

@@ -1,0 +1,5 @@
+# FIXTURE: sample Vivado log lines, for tests. Not from a real run.
+INFO: [Synth 8-7075] Helper process launched
+WARNING: [Synth 8-7129] Port clear in module packet_counter is either unconnected or has no load
+CRITICAL WARNING: [Timing 38-282] The design failed to meet the timing requirements.
+ERROR: [Place 30-58] IO placement is infeasible.

@@ -1,0 +1,23 @@
+# Single Source of Truth for this hardware project.
+# Every generated artifact (Vivado Tcl, timing XDC, Yosys script) is derived from this file.
+
+project:
+  name: packet_counter
+  top: packet_counter
+  part: xc7a35tcpg236-1     # Artix-7 35T (Basys3 / Cmod A7 class device)
+  clock_mhz: 100
+  clock_port: clk
+
+sources:
+  - rtl/packet_counter.v
+
+testbench:
+  top: packet_counter_tb
+  sources:
+    - tb/packet_counter_tb.v
+
+quality_gates:
+  min_wns_ns: 0.0           # setup slack must be >= 0 (timing met)
+  max_lut_percent: 80
+  max_ff_percent: 80
+  max_errors: 0
