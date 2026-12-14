@@ -12,10 +12,18 @@ class ToolError(Exception):
     """A required tool is not installed, or it ran and failed."""
 
 
+INSTALL_HINTS = {
+    "yosys": "install it with 'sudo apt install yosys' (macOS: 'brew install yosys')",
+    "iverilog": "install it with 'sudo apt install iverilog' (macOS: 'brew install icarus-verilog')",
+    "vvp": "it ships with Icarus Verilog: 'sudo apt install iverilog' (macOS: 'brew install icarus-verilog')",
+    "vivado": "install AMD Vivado, then 'source <install dir>/settings64.sh' to put it on PATH, or use --tool yosys",
+}
+
+
 def require(tool: str) -> str:
     path = shutil.which(tool)
     if not path:
-        raise ToolError(f"'{tool}' not found on PATH. Install it (e.g. 'sudo apt install {tool}') or use another --tool.")
+        raise ToolError(f"'{tool}' not found on PATH: {INSTALL_HINTS.get(tool, 'install it first')}.")
     return path
 
 

@@ -104,7 +104,7 @@ def load_project(path: str | Path) -> Project:
         user_gates = {}
     for key, value in user_gates.items():
         if key not in DEFAULT_GATES:
-            problems.append(f"unknown quality gate: {key}")
+            problems.append(f"unknown quality gate: {key} (valid: {', '.join(DEFAULT_GATES)})")
         elif not isinstance(value, (int, float)) or isinstance(value, bool):
             problems.append(f"quality_gates.{key} must be a number, got {value!r}")
         else:

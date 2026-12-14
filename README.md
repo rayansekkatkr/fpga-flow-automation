@@ -70,7 +70,7 @@ shows a failing build (negative WNS, LUTs over 80 %, one ERROR line) and exits w
 | Spec validation, Tcl/XDC/Yosys generation | Real, unit-tested |
 | Simulation (Icarus Verilog) | Real run |
 | Synthesis (Yosys `synth_xilinx`, 7-series) | Real run, real parsed statistics |
-| Vivado Tcl script | Generated, **never executed** (no Vivado installed) |
+| Vivado Tcl script | Generated, **never executed** (no Vivado installed). With Vivado and Artix-7 support: `python -m fpga_flow build project.yaml --tool vivado` |
 | Vivado reports | **Hand-written fixtures** in Vivado's text format, marked `FIXTURE`; the tool prints a SAMPLE DATA banner for them |
 | GitHub Actions | Runs on every push: unit tests, simulation, Yosys synthesis and gates; `build/` uploaded as an artifact |
 

@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from fpga_flow import gates, generate, parsers
+from fpga_flow import gates, generate, parsers, runner
 from fpga_flow.cli import main
 from fpga_flow.config import ConfigError, load_project
 
@@ -31,7 +31,7 @@ def test_invalid_config_reports_every_problem(tmp_path):
     with pytest.raises(ConfigError) as exc:
         load_project(bad)
     text = " ".join(exc.value.problems)
-    for expected in ("project.top", "project.part", "clock_mhz", "missing.v", "max_foo"):
+    for expected in ("project.top", "project.part", "clock_mhz", "missing.v", "max_foo", "valid: min_wns_ns"):
         assert expected in text
 
 
@@ -116,6 +116,12 @@ def test_missing_metric_is_skipped_not_passed(project):
 def test_analyze_exit_codes(fixture, code, tmp_path):
     args = ["analyze", str(CONFIG), "--tool", "vivado", "--reports", str(FIX / fixture), "--json", str(tmp_path / "r.json")]
     assert main(args) == code
+
+
+def test_missing_vivado_gives_a_real_install_hint(monkeypatch):
+    monkeypatch.setattr(runner.shutil, "which", lambda tool: None)
+    with pytest.raises(runner.ToolError, match="settings64.sh"):
+        runner.require("vivado")
 
 
 # --- real tools (skipped when not installed) -------------------------------
