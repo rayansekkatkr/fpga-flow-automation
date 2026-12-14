@@ -85,6 +85,25 @@ def test_bad_reports_raise(path):
         parsers.parse_vivado_utilization(FIX / path)
 
 
+def test_post_synthesis_utilization_rows_with_footnote_star(tmp_path):
+    # Post-synthesis reports mark estimated rows as 'Slice LUTs*'
+    text = (FIX / "vivado_pass/utilization.rpt").read_text()
+    text = text.replace("| Slice LUTs              |", "| Slice LUTs*             |")
+    report = tmp_path / "post_synth_utilization.rpt"
+    report.write_text(text)
+    assert parsers.parse_vivado_utilization(report)["luts"] == 12
+
+
+def test_unconstrained_design_timing_is_an_error(tmp_path):
+    # Vivado prints NA in the summary when no clock is constrained
+    lines = (FIX / "vivado_pass/timing_summary.rpt").read_text().splitlines()
+    lines = [("        NA           NA                     NA" if line.strip().startswith("6.217") else line) for line in lines]
+    report = tmp_path / "timing_summary.rpt"
+    report.write_text("\n".join(lines))
+    with pytest.raises(parsers.ReportError, match="not analyzed"):
+        parsers.parse_vivado_timing_summary(report)
+
+
 # --- quality gates and CLI exit codes --------------------------------------
 
 def test_missing_metric_is_skipped_not_passed(project):

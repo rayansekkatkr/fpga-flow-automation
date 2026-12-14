@@ -1,7 +1,20 @@
-build/
+# Python
 __pycache__/
 *.egg-info/
 .pytest_cache/
+.ruff_cache/
 .venv/
+
+# Build outputs (all generated from project.yaml)
+build/
 *.vcd
-INTERVIEW_NOTES.md
+
+# Vivado run-time clutter (written to the directory Vivado is started from)
+.Xil/
+/vivado*.jou
+/vivado*.log
+/vivado_pid*.str
+/usage_statistics_webtalk.*
+
+# macOS
+.DS_Store

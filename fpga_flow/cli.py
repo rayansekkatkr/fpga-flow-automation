@@ -35,7 +35,7 @@ def _print_report(p: Project, metrics: dict, results: list[dict]) -> None:
     print("  " + "-" * 62)
     for r in results:
         value = "n/a" if r["value"] is None else r["value"]
-        print(f"  {r['gate']:<18} {str(value):>10}   limit {r['limit']:<12} {r['status']}")
+        print(f"  {r['gate']:<18} {value!s:>10}   limit {r['limit']:<12} {r['status']}")
     print("  " + "-" * 62)
     print(f"  RESULT: {'PASSED' if ok else 'FAILED'}")
     print()
@@ -99,21 +99,23 @@ def cmd_build(p: Project, args) -> int:
     generated = generate.write_all(p, build_dir)
     reports = runner.build(p, build_dir, args.tool, generated)
     print(f"{args.tool} synthesis done, reports in {reports}")
-    return _analyze(p, args.tool, reports, build_dir / "report.json")
+    return _analyze(p, args.tool, reports, build_dir / f"report_{args.tool}.json")
 
 
 def cmd_analyze(p: Project, args) -> int:
     build_dir = _build_dir(p, args.build_dir)
     default = build_dir / ("reports" if args.tool == "yosys" else "vivado/reports")
     reports = Path(args.reports).resolve() if args.reports else default
-    json_out = Path(args.json).resolve() if args.json else build_dir / "report.json"
+    json_out = Path(args.json).resolve() if args.json else build_dir / f"report_{args.tool}.json"
     return _analyze(p, args.tool, reports, json_out)
 
 
 def cmd_demo(p: Project, args) -> int:
     build_dir = _build_dir(p, args.build_dir)
-    print("== 1. validate the spec"); cmd_validate(p, args)
-    print("\n== 2. generate Vivado Tcl, XDC and Yosys script from the spec"); cmd_generate(p, args)
+    print("== 1. validate the spec")
+    cmd_validate(p, args)
+    print("\n== 2. generate Vivado Tcl, XDC and Yosys script from the spec")
+    cmd_generate(p, args)
     print("\n== 3. simulate (Icarus Verilog, self-checking testbench)")
     if cmd_sim(p, args) != EXIT_OK:
         return EXIT_GATE

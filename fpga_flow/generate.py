@@ -76,8 +76,10 @@ def write_all(p: Project, build_dir: Path) -> dict[str, Path]:
     for path in out.values():
         path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Paths in the scripts are relative to the project root, where the tools are run.
-    rel = lambda path: Path(os.path.relpath(path.resolve(), p.root)).as_posix()  # noqa: E731
+    def rel(path: Path) -> str:
+        # Paths in the scripts are relative to the project root, where the tools are run.
+        return Path(os.path.relpath(path.resolve(), p.root)).as_posix()
+
     out["xdc"].write_text(timing_xdc(p))
     out["vivado_tcl"].write_text(vivado_tcl(p, rel(out["xdc"]), rel(build_dir / "vivado" / "reports")))
     out["yosys_script"].write_text(

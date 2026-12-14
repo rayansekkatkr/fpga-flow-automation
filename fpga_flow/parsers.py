@@ -67,6 +67,7 @@ def _table_rows(text: str) -> dict[str, tuple[int, int]]:
 
     Columns are taken by position from both ends (name, used ... available, util%)
     because Vivado versions add or drop middle columns such as 'Prohibited'.
+    Post-synthesis reports mark estimated rows with a footnote star ('Slice LUTs*').
     """
     rows: dict[str, tuple[int, int]] = {}
     for line in text.splitlines():
@@ -75,7 +76,7 @@ def _table_rows(text: str) -> dict[str, tuple[int, int]]:
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
         if len(cells) < 4:
             continue
-        name, used, avail = cells[0], cells[1], cells[-2]
+        name, used, avail = cells[0].rstrip("*").strip(), cells[1], cells[-2]
         if used.isdigit() and avail.isdigit():
             rows.setdefault(name, (int(used), int(avail)))
     return rows
@@ -110,6 +111,10 @@ def parse_vivado_timing_summary(path: Path) -> dict:
             for value_line in lines[i + 1 : i + 4]:
                 fields = value_line.split()
                 if fields and not set(value_line.strip()) <= {"-", " "}:
+                    if fields[0].upper() == "NA":
+                        raise ReportError(
+                            f"timing was not analyzed in {path} (WNS is NA): is the clock constrained?"
+                        )
                     try:
                         return {
                             "wns_ns": float(fields[0]),

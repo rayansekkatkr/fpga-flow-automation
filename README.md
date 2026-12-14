@@ -1,5 +1,7 @@
 # fpga-flow-automation
 
+[![CI](https://github.com/rayansekkatkr/fpga-flow-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/rayansekkatkr/fpga-flow-automation/actions/workflows/ci.yml)
+
 A small, working proof of concept of **metadata-driven FPGA build automation**:
 one YAML specification drives script generation, simulation, synthesis, EDA report parsing
 and CI quality gates.
@@ -16,7 +18,7 @@ flowchart LR
     B --> P[report parsers]
     VB -.-> P
     P --> Q{quality gates}
-    Q -->|pass| J[report.json + exit 0]
+    Q -->|pass| J[JSON report + exit 0]
     Q -->|fail| F[exit 1 = CI fails]
 ```
 
@@ -24,10 +26,13 @@ flowchart LR
 
 ```bash
 sudo apt install yosys iverilog        # macOS: brew install yosys icarus-verilog
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 make demo                               # whole flow end to end
-make test                               # unit tests
+make test                               # unit tests (or just: pytest)
 ```
+
+Python 3.9+. Without Yosys and Icarus Verilog, everything except the real simulation/synthesis still runs (that test is skipped).
 
 Commands (`python -m fpga_flow <command> project.yaml`, or `fpga-flow` after `pip install -e .`):
 
@@ -37,7 +42,7 @@ Commands (`python -m fpga_flow <command> project.yaml`, or `fpga-flow` after `pi
 | `generate` | Writes `build/vivado/build.tcl`, `build/constraints/timing.xdc`, `build/yosys/synth.ys` |
 | `sim` | Compiles and runs the testbench, reads `TEST PASSED` / `TEST FAILED` |
 | `build --tool yosys\|vivado` | Generates, synthesizes, then analyzes |
-| `analyze --tool yosys\|vivado [--reports DIR]` | Parses reports, applies gates, writes `report.json` |
+| `analyze --tool yosys\|vivado [--reports DIR]` | Parses reports, applies gates, writes `build/report_<tool>.json` |
 | `demo` | validate → generate → sim → Yosys build → gates, then parses the Vivado sample fixtures |
 
 Exit codes: `0` success, `1` gate or simulation failed, `2` bad config or missing/malformed report, `3` tool missing or crashed.
@@ -67,7 +72,7 @@ shows a failing build (negative WNS, LUTs over 80 %, one ERROR line) and exits w
 | Synthesis (Yosys `synth_xilinx`, 7-series) | Real run, real parsed statistics |
 | Vivado Tcl script | Generated, **never executed** (no Vivado installed) |
 | Vivado reports | **Hand-written fixtures** in Vivado's text format, marked `FIXTURE`; the tool prints a SAMPLE DATA banner for them |
-| GitHub Actions workflow | Written; same steps as `make ci`, which passes locally |
+| GitHub Actions | Runs on every push: unit tests, simulation, Yosys synthesis and gates; `build/` uploaded as an artifact |
 
 ## Design choices
 
@@ -75,13 +80,14 @@ shows a failing build (negative WNS, LUTs over 80 %, one ERROR line) and exits w
 - **Vivado non-project mode**: the flow is one plain Tcl script, easy to diff, review and run in CI.
 - **Machine-readable first**: Yosys statistics are read from `stat -json`; Vivado reports are parsed from text, as in most existing flows. Table columns are read by position from both ends because Vivado versions add or remove middle columns.
 - **Fail loudly**: a missing or malformed report is an error (exit 2), never a silent pass. A gate whose metric the tool cannot give (WNS from Yosys) is `SKIP`, not `PASS`.
-- **Fixtures are always labelled**: sample reports carry a `FIXTURE` marker that ends up in `report.json` (`is_fixture: true`).
+- **Real report quirks handled**: post-synthesis rows marked `Slice LUTs*`, UltraScale `CLB LUTs` naming, and `NA` timing when no clock is constrained (reported as an error, not a pass).
+- **Fixtures are always labelled**: sample reports carry a `FIXTURE` marker that ends up in the JSON report (`is_fixture: true`).
 - **Small dependency set**: PyYAML only; no framework, database or frontend.
 
 ## Limitations
 
 - Yosys does no timing analysis, so WNS/TNS come only from Vivado reports.
-- No board pin constraints: place and route would run, `write_bitstream` would not.
+- No board pin constraints: Vivado place and route do not need them, `write_bitstream` does (unconstrained I/O DRC errors).
 - Resource capacities are known for a few parts only (`fpga_flow/config.py`).
 
 ## Next steps

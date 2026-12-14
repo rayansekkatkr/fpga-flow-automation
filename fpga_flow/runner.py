@@ -21,7 +21,7 @@ def require(tool: str) -> str:
 
 def _run(cmd: list[str], cwd: Path, log: Path) -> subprocess.CompletedProcess:
     log.parent.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=False)
     log.write_text(proc.stdout + proc.stderr)
     return proc
 
@@ -68,7 +68,7 @@ def build(p: Project, build_dir: Path, tool: str, generated: dict[str, Path]) ->
         require("vivado")
         reports = build_dir / "vivado" / "reports"
         proc = _run(
-            ["vivado", "-mode", "batch", "-nojournal", "-source", str(generated["vivado_tcl"])],
+            ["vivado", "-mode", "batch", "-nojournal", "-nolog", "-source", str(generated["vivado_tcl"])],
             p.root,
             reports / "vivado.log",
         )

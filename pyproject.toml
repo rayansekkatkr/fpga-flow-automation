@@ -17,3 +17,7 @@ fpga-flow = "fpga_flow.cli:main"
 
 [tool.setuptools]
 packages = ["fpga_flow"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
