@@ -19,7 +19,7 @@ sim:             ## run the testbench (Icarus Verilog)
 	$(PY) -m fpga_flow sim $(CONFIG)
 
 build:           ## synthesize with Yosys and apply quality gates
-	$(PY) -m fpga_flow build $(CONFIG) --tool yosys
+	$(PY) -m fpga_flow build $(CONFIG) $(BUILD_FLAGS)
 
 analyze:         ## re-analyze existing Yosys reports
 	$(PY) -m fpga_flow analyze $(CONFIG) --tool yosys
@@ -30,7 +30,8 @@ test:            ## unit tests
 demo:            ## whole flow end to end
 	$(PY) -m fpga_flow demo $(CONFIG)
 
-ci: validate test sim build   ## what CI runs
+ci: BUILD_FLAGS = -s
+ci: validate test generate sim build   ## what CI runs
 
 clean:           ## remove build outputs
 	rm -rf build .pytest_cache

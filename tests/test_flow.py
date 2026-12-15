@@ -1,3 +1,4 @@
+import json
 import shutil
 from pathlib import Path
 
@@ -64,7 +65,7 @@ def test_parse_vivado_pass_fixture():
 def test_parse_vivado_fail_fixture():
     m = parsers.parse_vivado_reports(FIX / "vivado_fail/utilization.rpt", FIX / "vivado_fail/timing_summary.rpt")
     assert m["wns_ns"] == -0.412 and m["failing_endpoints"] == 12
-    assert m["lut_percent"] == pytest.approx(87.69)
+    assert m["lut_percent"] == pytest.approx(100 * 18240 / 20800)
 
 
 def test_parse_yosys_stat(project):
@@ -131,3 +132,73 @@ def test_real_simulation_and_synthesis(tmp_path):
     build = str(tmp_path / "build")
     assert main(["sim", str(CONFIG), "--build-dir", build]) == 0
     assert main(["build", str(CONFIG), "--tool", "yosys", "--build-dir", build]) == 0
+
+
+@pytest.mark.parametrize("clock", ["null", ".nan", ".inf", "false", "0", "-1"])
+def test_invalid_clock_is_a_config_error(tmp_path, clock, capsys):
+    spec = tmp_path / "project.yaml"
+    (tmp_path / "top.v").touch()
+    spec.write_text(f"project: {{name: demo, top: top, part: xc7a35t, clock_mhz: {clock}}}\nsources: [top.v]\n")
+    assert main(["validate", str(spec)]) == 2
+    assert "project.clock_mhz" in capsys.readouterr().err
+
+
+def test_yosys_precision_and_fixture_flag(project, tmp_path):
+    path = tmp_path / "stat.json"
+    for count, expected in [(16640, gates.PASS), (16641, gates.FAIL)]:
+        cells = {"LUT6": count}
+        path.write_text(json.dumps({"design": {"num_cells_by_type": cells}}))
+        metrics = parsers.parse_yosys_stat(path, project.device)
+        assert metrics["is_fixture"] is False
+        assert gates.evaluate(metrics, project.gates)[1]["status"] == expected
+    assert parsers.parse_yosys_stat(FIX / "yosys_stat.json")["is_fixture"] is True
+
+
+def test_vivado_precision(project, tmp_path):
+    report = tmp_path / "utilization.rpt"
+    report.write_text("| Slice LUTs | 16641 | 20800 | 80.00 |\n| Slice Registers | 33281 | 41600 | 80.00 |\n")
+    metrics = parsers.parse_vivado_utilization(report)
+    assert [r["status"] for r in gates.evaluate(metrics, project.gates)[1:3]] == [gates.FAIL, gates.FAIL]
+
+
+def test_strict_analysis_requires_capacity_but_not_yosys_timing(tmp_path):
+    (tmp_path / "top.v").touch()
+    reports = tmp_path / "build/reports"
+    reports.mkdir(parents=True)
+    (reports / "yosys.log").touch()
+    shutil.copy(FIX / "yosys_stat.json", reports)
+    config = tmp_path / "project.yaml"
+    output = tmp_path / "build/report_yosys.json"
+    args = ["analyze", str(config)]
+    config.write_text("project: {name: demo, top: top, part: xc7a50t, clock_mhz: 100}\nsources: [top.v]\n")
+    assert main(args) == 0
+    assert main(args + ["-s"]) == 1
+    result = json.loads(output.read_text())
+    assert result["status"] == "failed"
+    assert [r["status"] for r in result["gates"]] == ["SKIP", "FAIL", "FAIL", "PASS"]
+    config.write_text(config.read_text().replace("xc7a50t", "xc7a35t"))
+    assert main(args + ["-s"]) == 0
+
+
+def test_unsupported_family_does_not_generate_an_xc7_script(project, tmp_path):
+    project.part = "unsupported"
+    with pytest.raises(ConfigError, match="unsupported"):
+        generate.write_all(project, tmp_path)
+    assert not (tmp_path / "yosys/synth.ys").exists()
+    assert "vivado_tcl" in generate.write_all(project, tmp_path, tool="vivado")
+
+
+@pytest.mark.skipif(not shutil.which("iverilog"), reason="iverilog not installed")
+def test_simulation_uses_configured_clock(project, tmp_path):
+    project.clock_mhz = 200
+    assert "create_clock -period 5.000" in generate.timing_xdc(project)
+    log = runner.simulate(project, tmp_path)
+    assert runner.sim_passed(log)
+    assert "Clock period: 5.000 ns" in log.read_text()
+
+
+def test_mixed_vivado_reports_keep_fixture_marker(tmp_path):
+    timing = tmp_path / "timing.rpt"
+    timing.write_text((FIX / "vivado_pass/timing_summary.rpt").read_text().replace("FIXTURE", ""))
+    metrics = parsers.parse_vivado_reports(FIX / "vivado_pass/utilization.rpt", timing)
+    assert metrics["is_fixture"] is True

@@ -1,8 +1,6 @@
 """Generate tool scripts from the project specification.
 
-One spec, several outputs: the Vivado non-project Tcl, the timing XDC
-and the Yosys script all come from the same Project object, so they can
-never disagree about the top module, the part or the clock.
+Vivado uses the exact part and clock constraint. Yosys targets the part family.
 """
 from __future__ import annotations
 
@@ -60,29 +58,28 @@ def yosys_script(p: Project, stat_json: str, netlist_json: str) -> str:
     reads = "\n".join(f"read_verilog {p.rel(s)}" for s in p.sources)
     return f"""{HEADER}# Open-source synthesis for the same 7-series family (no Vivado licence needed).
 {reads}
-synth_xilinx -top {p.top} -family xc7 -flatten
+synth_xilinx -top {p.top} -family {p.yosys_family} -flatten
 tee -q -o {stat_json} stat -json
 write_json {netlist_json}
 """
 
 
-def write_all(p: Project, build_dir: Path) -> dict[str, Path]:
-    """Write every generated file under build_dir and return their paths."""
-    out = {
-        "xdc": build_dir / "constraints" / "timing.xdc",
-        "vivado_tcl": build_dir / "vivado" / "build.tcl",
-        "yosys_script": build_dir / "yosys" / "synth.ys",
-    }
-    for path in out.values():
-        path.parent.mkdir(parents=True, exist_ok=True)
-
+def write_all(p: Project, build_dir: Path, *, tool: str | None = None) -> dict[str, Path]:
+    """Generate both flows by default, or only the requested tool's inputs."""
     def rel(path: Path) -> str:
         # Paths in the scripts are relative to the project root, where the tools are run.
         return Path(os.path.relpath(path.resolve(), p.root)).as_posix()
 
-    out["xdc"].write_text(timing_xdc(p))
-    out["vivado_tcl"].write_text(vivado_tcl(p, rel(out["xdc"]), rel(build_dir / "vivado" / "reports")))
-    out["yosys_script"].write_text(
-        yosys_script(p, rel(build_dir / "reports" / "yosys_stat.json"), rel(build_dir / "yosys" / "netlist.json"))
-    )
-    return out
+    files = {}
+    if tool in (None, "yosys"):
+        script = yosys_script(p, rel(build_dir / "reports/yosys_stat.json"), rel(build_dir / "yosys/netlist.json"))
+        files["yosys_script"] = (build_dir / "yosys/synth.ys", script)
+    if tool in (None, "vivado"):
+        xdc = build_dir / "constraints/timing.xdc"
+        tcl = vivado_tcl(p, rel(xdc), rel(build_dir / "vivado/reports"))
+        files["xdc"] = (xdc, timing_xdc(p))
+        files["vivado_tcl"] = (build_dir / "vivado/build.tcl", tcl)
+    for path, content in files.values():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+    return {key: path for key, (path, _) in files.items()}

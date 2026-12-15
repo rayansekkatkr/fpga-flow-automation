@@ -45,7 +45,9 @@ def simulate(p: Project, build_dir: Path) -> Path:
     binary = sim_dir / f"{p.tb_top}.vvp"
     files = [str(s) for s in p.sources + p.tb_sources]
 
-    comp = _run(["iverilog", "-g2012", "-s", p.tb_top, "-o", str(binary), *files], p.root, sim_dir / "compile.log")
+    period = f"-P{p.tb_top}.CLOCK_PERIOD_NS={p.clock_period_ns:.3f}"
+    cmd = ["iverilog", "-g2012", "-s", p.tb_top, period, "-o", str(binary), *files]
+    comp = _run(cmd, p.root, sim_dir / "compile.log")
     if comp.returncode != 0:
         raise ToolError(f"iverilog compilation failed, see {sim_dir / 'compile.log'}")
 

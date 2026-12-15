@@ -1,8 +1,8 @@
 // Self-checking testbench: prints "TEST PASSED" or "TEST FAILED".
 // The flow tool reads that line to decide the simulation result.
-`timescale 1ns/1ps
+`timescale 1ns/1fs
 
-module packet_counter_tb;
+module packet_counter_tb #(parameter real CLOCK_PERIOD_NS = 10.0);
 
     reg clk = 0;
     reg rst_n = 0;
@@ -23,7 +23,15 @@ module packet_counter_tb;
         .pkt_count(pkt_count), .beat_count(beat_count), .err_count(err_count)
     );
 
-    always #5 clk = ~clk;  // 100 MHz
+    always #(CLOCK_PERIOD_NS / 2.0) clk = ~clk;
+
+    initial begin : measure_clock
+        realtime first_edge;
+        @(posedge clk);
+        first_edge = $realtime;
+        @(posedge clk);
+        $display("Clock period: %0.3f ns", $realtime - first_edge);
+    end
 
     // Send one packet of `beats` beats, with a one-cycle gap afterwards.
     task send_packet(input integer beats, input bad);
@@ -78,7 +86,7 @@ module packet_counter_tb;
     end
 
     initial begin
-        #100000;
+        #(10000 * CLOCK_PERIOD_NS);
         $display("TEST FAILED (timeout)");
         $finish;
     end

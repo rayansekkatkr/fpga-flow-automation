@@ -34,14 +34,18 @@ def _print_report(p: Project, metrics: dict, results: list[dict]) -> None:
         print("  !! SAMPLE DATA: these reports are test fixtures, not a real build !!")
     print("  " + "-" * 62)
     for r in results:
-        value = "n/a" if r["value"] is None else r["value"]
+        value = r["value"]
+        if value is None:
+            value = "n/a"
+        elif isinstance(value, float):
+            value = f"{value:.8g}"
         print(f"  {r['gate']:<18} {value!s:>10}   limit {r['limit']:<12} {r['status']}")
     print("  " + "-" * 62)
     print(f"  RESULT: {'PASSED' if ok else 'FAILED'}")
     print()
 
 
-def _analyze(p: Project, tool: str, reports: Path, json_out: Path) -> int:
+def _analyze(p: Project, tool: str, reports: Path, json_out: Path, *, strict: bool = False) -> int:
     if tool == "yosys":
         metrics = parsers.parse_yosys_stat(reports / "yosys_stat.json", p.device)
         log = reports / "yosys.log"
@@ -55,7 +59,7 @@ def _analyze(p: Project, tool: str, reports: Path, json_out: Path) -> int:
     elif not metrics["is_fixture"]:
         raise parsers.ReportError(f"build log not found: {log}")
 
-    results = gates.evaluate(metrics, p.gates)
+    results = gates.evaluate(metrics, p.gates, strict=strict)
     _print_report(p, metrics, results)
 
     json_out.parent.mkdir(parents=True, exist_ok=True)
@@ -65,6 +69,7 @@ def _analyze(p: Project, tool: str, reports: Path, json_out: Path) -> int:
         "clock_mhz": p.clock_mhz,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "status": "passed" if gates.passed(results) else "failed",
+        "strict": strict,
         "metrics": metrics,
         "gates": results,
     }, indent=2))
@@ -96,10 +101,10 @@ def cmd_sim(p: Project, args) -> int:
 
 def cmd_build(p: Project, args) -> int:
     build_dir = _build_dir(p, args.build_dir)
-    generated = generate.write_all(p, build_dir)
+    generated = generate.write_all(p, build_dir, tool=args.tool)
     reports = runner.build(p, build_dir, args.tool, generated)
     print(f"{args.tool} synthesis done, reports in {reports}")
-    return _analyze(p, args.tool, reports, build_dir / f"report_{args.tool}.json")
+    return _analyze(p, args.tool, reports, build_dir / f"report_{args.tool}.json", strict=args.strict)
 
 
 def cmd_analyze(p: Project, args) -> int:
@@ -107,7 +112,7 @@ def cmd_analyze(p: Project, args) -> int:
     default = build_dir / ("reports" if args.tool == "yosys" else "vivado/reports")
     reports = Path(args.reports).resolve() if args.reports else default
     json_out = Path(args.json).resolve() if args.json else build_dir / f"report_{args.tool}.json"
-    return _analyze(p, args.tool, reports, json_out)
+    return _analyze(p, args.tool, reports, json_out, strict=args.strict)
 
 
 def cmd_demo(p: Project, args) -> int:
@@ -137,6 +142,9 @@ def main(argv: list[str] | None = None) -> int:
         sp = sub.add_parser(name, help=help_text)
         sp.add_argument("config", help="path to project.yaml")
         sp.add_argument("--build-dir", help="output directory (default: <project>/build)")
+        if name in ("build", "analyze", "demo"):
+            sp.add_argument("-s", dest="strict", action="store_true",
+                            help="fail missing metrics except Yosys timing (demo: real build only)")
         sp.set_defaults(func=func)
         return sp
 
