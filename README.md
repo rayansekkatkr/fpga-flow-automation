@@ -47,14 +47,24 @@ Commands (`python -m fpga_flow <command> project.yaml`, or `fpga-flow` after `pi
 
 Exit codes: `0` success, `1` gate or simulation failed, `2` bad config or missing/malformed report, `3` tool missing or crashed.
 
+### Strict checks in CI
+
+`make ci` enables strict checks with `-s`. The flag works with `build`, `analyze` and `demo`. To run the Yosys build locally, use
+`python -m fpga_flow build project.yaml -s`.
+
+- Missing resource percentages (for example, an unknown device capacity) fail strict checks. Without this flag, missing metrics show as `SKIP`.
+- Yosys does not measure timing, so its WNS check always shows as `SKIP`. A missing real build log remains an input error. When analyzing a fixture without a log, strict mode fails the missing error count.
+- `demo -s` applies strict checks to the actual build. The sample Vivado analysis is illustrative and runs separately.
+- Gates use unrounded percentages. For example, 16,641 of 20,800 LUTs exceeds an 80% limit even though it rounds to 80.00%.
+
 ## Sample output (real Yosys run)
 
 ```
   FPGA build report: packet_counter  (yosys, xc7a35tcpg236-1, 100 MHz)
   --------------------------------------------------------------
   Timing (WNS)              n/a   limit >= 0ns       SKIP
-  LUT utilization          0.03   limit <= 80%       PASS
-  FF utilization           0.19   limit <= 80%       PASS
+  LUT utilization   0.028846154   limit <= 80%       PASS
+  FF utilization     0.19230769   limit <= 80%       PASS
   Build errors                0   limit <= 0         PASS
   --------------------------------------------------------------
   RESULT: PASSED
@@ -76,7 +86,7 @@ shows a failing build (negative WNS, LUTs over 80 %, one ERROR line) and exits w
 
 ## Design choices
 
-- **SSOT**: the Vivado Tcl, the XDC and the Yosys script are all generated from one `Project` object, so they cannot disagree on top module, part or clock.
+- **SSOT**: Icarus receives the same clock period as the XDC via the testbench parameter `CLOCK_PERIOD_NS`. The period is rounded to 1 ps. Vivado uses the exact part. Yosys derives the family from that part and performs synthesis without timing constraints.
 - **Vivado non-project mode**: the flow is one plain Tcl script, easy to diff, review and run in CI.
 - **Machine-readable first**: Yosys statistics are read from `stat -json`; Vivado reports are parsed from text, as in most existing flows. Table columns are read by position from both ends because Vivado versions add or remove middle columns.
 - **Fail loudly**: a missing or malformed report is an error (exit 2), never a silent pass. A gate whose metric the tool cannot give (WNS from Yosys) is `SKIP`, not `PASS`.
@@ -88,6 +98,7 @@ shows a failing build (negative WNS, LUTs over 80 %, one ERROR line) and exits w
 
 - Yosys does no timing analysis, so WNS/TNS come only from Vivado reports.
 - No board pin constraints: Vivado place and route do not need them, `write_bitstream` does (unconstrained I/O DRC errors).
+- Yosys script generation supports Xilinx 7-series targets (`xc7a`, `xc7k`, `xc7s`, `xc7v`, `xc7z`). Other targets produce a configuration error in `generate` and Yosys builds. A Vivado build generates only its own inputs.
 - Resource capacities are known for a few parts only (`fpga_flow/config.py`).
 
 ## Next steps

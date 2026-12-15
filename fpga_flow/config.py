@@ -5,6 +5,8 @@ so a hardware engineer can fix the file in one pass.
 """
 from __future__ import annotations
 
+import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -52,6 +54,14 @@ class Project:
     def clock_period_ns(self) -> float:
         return round(1000.0 / self.clock_mhz, 3)
 
+    @property
+    def yosys_family(self) -> str:
+        # Only generate scripts for the 7-series devices supported by this flow.
+        match = re.match(r"(xc7)(?:[aksz]|v[hx]?)[0-9]", self.part.lower())
+        if not match:
+            raise ConfigError([f"unsupported Yosys target {self.part!r}: expected a Xilinx 7-series part"])
+        return match.group(1)
+
     def rel(self, path: Path) -> str:
         """Path relative to the project root, as written in generated scripts."""
         return path.relative_to(self.root).as_posix()
@@ -87,12 +97,17 @@ def load_project(path: str | Path) -> Project:
             problems.append(f"project.{key} is required")
 
     clock = proj.get("clock_mhz")
-    if clock is not None and (not isinstance(clock, (int, float)) or isinstance(clock, bool) or clock <= 0):
-        problems.append(f"project.clock_mhz must be a positive number, got {clock!r}")
+    if "clock_mhz" in proj:
+        if (isinstance(clock, bool) or not isinstance(clock, (int, float))
+                or not 0 < clock <= 1_000_000 or not math.isfinite(1000.0 / clock)):
+            problems.append(f"project.clock_mhz must give a finite period of at least 1 ps, got {clock!r}")
 
     sources = _file_list(data.get("sources"), "sources", root, problems, required=True)
 
     tb = data.get("testbench") or {}
+    if not isinstance(tb, dict):
+        problems.append("testbench must be a mapping")
+        tb = {}
     tb_sources = _file_list(tb.get("sources"), "testbench.sources", root, problems, required=False)
     if tb_sources and not tb.get("top"):
         problems.append("testbench.top is required when testbench.sources is set")
@@ -105,8 +120,8 @@ def load_project(path: str | Path) -> Project:
     for key, value in user_gates.items():
         if key not in DEFAULT_GATES:
             problems.append(f"unknown quality gate: {key} (valid: {', '.join(DEFAULT_GATES)})")
-        elif not isinstance(value, (int, float)) or isinstance(value, bool):
-            problems.append(f"quality_gates.{key} must be a number, got {value!r}")
+        elif not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
+            problems.append(f"quality_gates.{key} must be a finite number, got {value!r}")
         else:
             gates[key] = value
 

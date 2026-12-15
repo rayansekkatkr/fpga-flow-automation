@@ -44,7 +44,7 @@ def parse_yosys_stat(path: Path, device: dict | None = None) -> dict:
     metrics = {
         "tool": "yosys",
         "source": str(path),
-        "is_fixture": False,
+        "is_fixture": FIXTURE_MARKER in str(data.get("creator", "")),
         "luts": luts,
         "ffs": ffs,
         "carry4": cells.get("CARRY4", 0),
@@ -55,8 +55,8 @@ def parse_yosys_stat(path: Path, device: dict | None = None) -> dict:
         "tns_ns": None,
     }
     if device:
-        metrics["lut_percent"] = round(100.0 * luts / device["luts"], 2)
-        metrics["ff_percent"] = round(100.0 * ffs / device["ffs"], 2)
+        metrics["lut_percent"] = 100.0 * luts / device["luts"]
+        metrics["ff_percent"] = 100.0 * ffs / device["ffs"]
     return metrics
 
 
@@ -96,8 +96,8 @@ def parse_vivado_utilization(path: Path) -> dict:
     return {
         "luts": lut[0],
         "ffs": ff[0],
-        "lut_percent": round(100.0 * lut[0] / lut[1], 2),
-        "ff_percent": round(100.0 * ff[0] / ff[1], 2),
+        "lut_percent": 100.0 * lut[0] / lut[1],
+        "ff_percent": 100.0 * ff[0] / ff[1],
         "is_fixture": FIXTURE_MARKER in text,
     }
 
@@ -130,10 +130,12 @@ def parse_vivado_timing_summary(path: Path) -> dict:
 def parse_vivado_reports(utilization: Path, timing: Path) -> dict:
     util = parse_vivado_utilization(utilization)
     tim = parse_vivado_timing_summary(timing)
+    util_fixture = util.pop("is_fixture")
+    timing_fixture = tim.pop("is_fixture")
     return {
         "tool": "vivado",
         "source": f"{utilization}, {timing}",
-        "is_fixture": util.pop("is_fixture") or tim.pop("is_fixture"),
+        "is_fixture": util_fixture or timing_fixture,
         **util,
         **tim,
     }
